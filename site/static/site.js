@@ -119,4 +119,24 @@
       }, () => say("Location is blocked or unavailable. Try the search box instead."), { timeout: 10000, maximumAge: 600000 });
     });
   });
+
+  // Live "Right Now" rising/falling tide indicator on homepage spot cards.
+  const nowSec = Math.floor(Date.now() / 1000);
+  document.querySelectorAll(".spot[data-evs]").forEach((card) => {
+    const out = card.querySelector("[data-spot-live]");
+    if (!out) return;
+    const evs = card.dataset.evs.split(",").filter(Boolean).map((p) => {
+      const [ts, k] = p.split(":");
+      return { t: Number(ts), k };
+    }).sort((a, b) => a.t - b.t);
+    const next = evs.find((e) => e.t > nowSec);
+    if (!next) return;
+    const mins = Math.max(1, Math.round((next.t - nowSec) / 60));
+    const h = Math.floor(mins / 60), m = mins % 60;
+    const span = h ? `${h}h ${m}m` : `${m}m`;
+    const rising = next.k === "H";
+    out.classList.toggle("falling", !rising);
+    out.textContent = rising ? `▲ Rising · High in ${span}` : `▼ Falling · Low in ${span}`;
+    out.hidden = false;
+  });
 })();

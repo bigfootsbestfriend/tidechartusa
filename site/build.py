@@ -2073,8 +2073,10 @@ def home(groups, total, popular, kings=None):
         evs = [(dt.datetime.fromtimestamp(t, tz), v, k) for t, v, k in events if a <= t < a + 86400]
         times = "".join(f'<li class="{k}"><b title="{"High" if k == "H" else "Low"}">{"▲" if k == "H" else "▼"}</b> {clock(w)} <i>{ft(v)}</i></li>'
                         for w, v, k in evs)
-        cards.append(f'<a class="spot" href="{BASE}{st["path"]}"><span class="spot-name">{esc(st["pretty"])}'
-                     f'<small>{esc(STATES.get(st["state"], st["state"]))}</small></span>{spark(events, a, a + 86400)}'
+        evs_attr = ",".join(f"{int(t)}:{k}" for t, _, k in events if a - 43200 <= t <= a + 129600)
+        cards.append(f'<a class="spot" href="{BASE}{st["path"]}" data-evs="{evs_attr}"><span class="spot-name">{esc(st["pretty"])}'
+                     f'<small>{esc(STATES.get(st["state"], st["state"]))}</small></span>'
+                     f'<span class="spot-live" data-spot-live hidden></span>{spark(events, a, a + 86400)}'
                      f'<ul>{times}</ul>{bite_line(st, tz, today)}</a>')
     feats = "".join(f'<div class="feat"><svg viewBox="0 0 24 24" aria-hidden="true">{ICON[i]}</svg>'
                     f'<h3>{t}</h3><p>{d}</p></div>' for i, t, d in FEATURES)
@@ -2644,7 +2646,21 @@ def main():
         write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
               + "".join(f"<url><loc>{SITE_URL}/{u}</loc><lastmod>{built_at.date().isoformat()}</lastmod></url>" for u in urls)
               + "</urlset>")
-        write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
+        ai_blocks = [
+            "GPTBot", "Google-Extended", "CCBot", "Bytespider",
+            "Meta-ExternalAgent", "Amazonbot", "Applebot-Extended",
+            "anthropic-ai", "FacebookBot",
+        ]
+        robots = (
+            "# Search and citation crawlers welcome; pure AI model-training scrapers blocked.\n"
+            + "".join(f"User-agent: {ua}\nDisallow: /\n\n" for ua in ai_blocks)
+            + "User-agent: Googlebot\nAllow: /\n\n"
+            + "User-agent: Bingbot\nAllow: /\n\n"
+            + "User-agent: OAI-SearchBot\nAllow: /\n\n"
+            + "User-agent: PerplexityBot\nAllow: /\n\n"
+            + f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}/sitemap.xml\n"
+        )
+        write("robots.txt", robots)
     else:
         write("robots.txt", "User-agent: *\nAllow: /\n")
     write(".nojekyll", "")
