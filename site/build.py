@@ -1149,7 +1149,8 @@ def year_page(st, year, raw, tz):
     desc = (f"{year} tide table for {name}{near}, {state}: every high and low tide of the year with sunrise and sunset, "
             f"king tides and minus tides. Printable, from NOAA station {st['id']}.")
     crumbs = [("Home", ""), (state, f"tides/{slugify(state)}/"), (name, st["path"]), (f"{year} tide table", path)]
-    return path, page(title, desc, path, body, crumbs=crumbs, scripts=("units.js",))
+    return path, page(title, desc, path, body, crumbs=crumbs, scripts=("units.js",),
+                      extra_head='<meta name="robots" content="noindex, follow">')
 
 
 # Official king tide photo projects, by state (checked 2026-10-11). MyCoast covers several states from one app.
@@ -1783,7 +1784,7 @@ def town_path(name, st):
     return f"tides-near/{slugify(name)}-{st.lower()}/"
 
 
-def town_page(town, near, nearby_towns, aka=(), region=False):
+def town_page(town, near, nearby_towns, aka=(), region=False, indexable=True):
     """'Tides near <town>': today's tides at the closest NOAA stations, which is what people searching a town want.
 
     aka: other names people search for it (OCMD, St. Pete). region: an island, bay or stretch of coast, so cards
@@ -1840,7 +1841,8 @@ Tap a station for its full chart, the week ahead, currents, an hourly fishing fo
     crumbs = [("Home", ""), (state, f"tides/{slugify(state)}/"), (f"Tides {'around' if region else 'near'} {tname}", path)]
     return path, page(f"{tname}{also}, {tst} Tide Chart & Tide Times Today",
                       f"High and low tide times today for {tname}{also}, {state}, from the closest NOAA tide stations, with charts, "
-                      f"currents, an hourly fishing forecast and the marine forecast.", path, body, crumbs=crumbs, scripts=("units.js",))
+                      f"currents, an hourly fishing forecast and the marine forecast.", path, body, crumbs=crumbs, scripts=("units.js",),
+                      extra_head="" if indexable else '<meta name="robots" content="noindex, follow">')
 
 
 def state_page(code, stations, towns=(), kings=False, pools=False):
@@ -2551,6 +2553,8 @@ def main():
         write(old + "index.html", f'<!doctype html><meta charset="utf-8"><title>Tides near {esc(tn[0])}</title>'
               f'<meta name="robots" content="noindex"><link rel="canonical" href="{SITE_URL}/{to}">'
               f'<meta http-equiv="refresh" content="0; url={BASE}{to}"><a href="{BASE}{to}">Tides near {esc(tn[0])}</a>')
+    curated_towns = {f"{p[1]}|{p[0]}" for p in extra["places"]} | set(extra.get("keep", []))
+    indexed_town_paths = []
     for k, tn in tlist:
         pt = {"lat": tn[2], "lng": tn[3]}
         _, near, opt = cand[k]
@@ -2558,9 +2562,12 @@ def main():
                         if kk != k and abs(o[2] - tn[2]) < 0.5 and abs(o[3] - tn[3]) < 0.6)
         others = [x for x in others if 0.3 < x[0] <= 25][:8]
         aka = town_aka.get(k, [])
-        path, html_ = town_page(tn, near, others, aka, opt.get("region", False))
+        is_idx = k in curated_towns
+        path, html_ = town_page(tn, near, others, aka, opt.get("region", False), indexable=is_idx)
         write(path + "index.html", html_)
         town_pages.append((tn[0], tn[1], path, tn[2], tn[3], " ".join(aka)))
+        if is_idx:
+            indexed_town_paths.append(path)
         by_state_towns.setdefault(tn[1], []).append((tn[0], path))
 
     for code, g in groups.items():
@@ -2642,7 +2649,7 @@ def main():
     write("static/search.json", json.dumps(search_index(live, town_pages), separators=(",", ":")))
     if LAUNCHED:
         urls = [""] + ["fishing/", "states/", "how-to-read-a-tide-chart/", "about/", "widget/", "gear/", "contact/", "advertise/"] + \
-               [f"tides/{slugify(STATES.get(c, c))}/" for c in groups] + [s["path"] for s in live] + [t[2] for t in town_pages] + year_pages + kt_pages
+               [f"tides/{slugify(STATES.get(c, c))}/" for c in groups] + [s["path"] for s in live] + indexed_town_paths + kt_pages
         write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
               + "".join(f"<url><loc>{SITE_URL}/{u}</loc><lastmod>{built_at.date().isoformat()}</lastmod></url>" for u in urls)
               + "</urlset>")
